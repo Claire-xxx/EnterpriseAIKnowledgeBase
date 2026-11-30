@@ -1,7 +1,7 @@
 # EAKB 技术栈建议
 
 版本：V1.0  
-状态：推荐基线，待技术验证与 ADR 决策
+状态：阶段 3 选型基线，基于独立 PoC 假设通过
 
 ## 1. 选型原则
 
@@ -11,22 +11,22 @@
 
 | 层次 | 推荐技术 | 用途 | 状态 |
 |---|---|---|---|
-| 前端 | Vue 3、TypeScript、Vite | 企业后台与问答界面 | Proposed |
+| 前端 | Vue 3、TypeScript、Vite | 企业后台与问答界面 | 设计基线 |
 | 前端配套 | Vue Router、Pinia、Element Plus、Axios、ECharts | 路由、状态、UI、请求、图表 | 建议，待细化 |
-| 后端 | Python、FastAPI、Pydantic | API、校验、业务与 AI 集成 | Proposed |
+| 后端 | Python、FastAPI、Pydantic | API、校验、业务与 AI 集成 | 设计基线 |
 | 数据访问 | SQLAlchemy、Alembic | ORM 与迁移 | 建议，待细化 |
-| 数据库 | PostgreSQL | 业务关系与事务数据 | Proposed |
-| 向量 | pgvector | 文档向量存储与检索 | Proposed |
-| 缓存/代理 | Redis | 缓存、Celery Broker | Proposed |
-| 异步任务 | Celery、独立 Worker | 解析、向量化、清理 | Proposed |
-| 文件 | MinIO 或 S3 兼容对象存储 | 原始文件 | Proposed（具体实现待环境确认） |
-| RAG | 自定义核心检索流程 | 权限过滤、召回、上下文、引用 | Proposed |
+| 数据库 | PostgreSQL | 业务关系与事务数据 | 设计基线 |
+| 向量 | pgvector | 文档向量存储与检索 | 设计基线 |
+| 缓存/代理 | Redis | 缓存、Celery Broker | 设计基线 |
+| 异步任务 | Celery、独立 Worker | 解析、向量化、清理 | 设计基线 |
+| 文件 | MinIO 或 S3 兼容对象存储 | 原始文件 | 设计基线（具体实现待环境确认） |
+| RAG | 自定义核心检索流程 | 权限过滤、召回、上下文、引用 | 设计基线 |
 | Agent | LangGraph | 后续复杂流程编排 | 可选，不纳入首期核心 |
-| RAG 框架 | LlamaIndex | 数据连接/组件对比 | 可选，PoC 后决定 |
-| 部署 | Docker、Docker Compose | 容器与初期编排 | Docker 为需求；Compose 为 Proposed |
+| RAG 框架 | LlamaIndex | 数据连接/组件对比 | 可选，按实现需求另行评估 |
+| 部署 | Docker、Docker Compose | 容器与初期编排 | Docker 为需求；Compose 为 设计基线 |
 | 网关/观测 | Nginx、结构化日志；Prometheus/Grafana/OpenTelemetry | 转发与可观测性 | 建议，待架构阶段确认 |
 
-具体版本应在工程初始化前依据官方支持矩阵、安全维护状态和 PoC 结果锁定；当前不编造版本号。
+具体版本应在工程初始化前依据官方支持矩阵、安全维护状态和实际兼容性结果锁定；工程初始化时记录运行时、数据库扩展、依赖锁文件与镜像摘要。部署前核对迁移、容器启动和最小链路。模型与搜索供应商单独登记数据范围、地域、保留策略及停用方式。
 
 ## 3. 架构模式
 
@@ -48,7 +48,7 @@ Kubernetes、早期微服务、Kafka、独立 Milvus/Qdrant 集群、复杂多 A
 
 ## 6. 决策索引
 
-最终理由与替代方案见 [ADR 目录](ADR/)。所有 ADR 当前均为 Proposed；技术 PoC 尚未通过。
+最终理由与替代方案见 [ADR 目录](ADR/)。7 份 ADR 已采纳为设计基线，实际验收证据留待实现阶段。
 
 ## 7. 运行依赖与故障边界（建议）
 
