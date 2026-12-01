@@ -1,6 +1,6 @@
 # EAKB V1.0 详细设计
 
-版本 V1.0，阶段 5 实施基线。依据 [PRD](../03-product/PRD.md) 和 [系统架构](../04-architecture/SYSTEM_ARCHITECTURE.md)。独立 PoC 按项目假设视为通过。以下默认值为首期实施决策，可通过评审变更。
+版本 V1.1 补充稿，待复核，不代表实现或验收完成。依据 [PRD](../03-product/PRD.md) 和 [系统架构](../04-architecture/SYSTEM_ARCHITECTURE.md)。原版本“PoC假设通过”仅保留为历史阶段口径，实际验证仍待执行。新增默认值和准入见[实施补充基线](IMPLEMENTATION_BASELINE.md)。字段与接口的完整契约分别见[数据库设计](DATABASE_DESIGN.md)和[API契约](API_CONTRACT.md)，相同事项以V1.1补充文件为准。
 
 ## 1. 身份和授权
 
@@ -110,7 +110,7 @@ SSE 请求用 fetch 读取。started 带 message_id，delta 带递增 seq，cita
 | 方法与路径 | 契约 |
 |---|---|
 | GET /members | 分页返回成员 ID、显示名称、状态及角色 |
-| POST /members | 接收已存在的应用账号 ID 与角色，创建成员关系并返回 201。账号注册和邀请交互另行评审 |
+| POST /members | 接收已存在的应用账号 ID 与角色，创建成员关系并返回 201。账号和邀请闭环见API契约及实施基线§2 |
 | PATCH /members/{memberId} | 更新状态或角色，返回新状态。拒绝移除最后一名启用企业管理员 |
 | GET /departments | 分页返回部门 ID、名称 |
 | POST /departments | 接收名称并返回 201 与部门 ID |
@@ -120,7 +120,7 @@ SSE 请求用 fetch 读取。started 带 message_id，delta 带递增 seq，cita
 | PATCH /knowledge-bases/{kbId} | 库管理员更新名称与描述。管理部门调整由企业管理员操作 |
 | GET /knowledge-bases/{kbId}/documents | 按授权和游标分页，排除已逻辑删除文档 |
 
-变更并发通过租户事务内锁定业务记录及授权版本处理，冲突返回 409。部门解散、知识库整体删除及企业销户的级联清理属于待细化操作，文档级删除照常提供。
+变更并发通过租户事务内锁定业务记录及授权版本处理，冲突返回 409。部门解散及知识库整体删除按实施基线§5执行；企业销户仅提供禁用与工单，不提供未定义的自助物理销毁。
 
 ## 9. 任务转换约束
 
@@ -134,3 +134,7 @@ SSE 请求用 fetch 读取。started 带 message_id，delta 带递增 seq，cita
 | QUEUED / RUNNING / RETRY_WAIT → CANCELLED | 入库目标版本已失效或文档已删除。清理任务按删除状态独立执行 |
 
 Broker 确认与数据库提交之间允许重复投递，数据库状态决定续跑。清理失败的文档始终不可见。验收覆盖领取后崩溃、投递后未标记发送、删除与发布抢占，以及新租约接管后旧 Worker 迟到写入。
+
+## 10. V1.1 实施补充入口
+
+身份、权限、对象提交、任务隔离、墓碑、会话、出站、RAG和配额的详细规则见[实施补充基线](IMPLEMENTATION_BASELINE.md)。[数据库设计](DATABASE_DESIGN.md)补充数据字典与完整性约束，[API契约](API_CONTRACT.md)补充接口。[测试计划](../06-testing/TEST_PLAN.md)、[部署运维](../07-deployment/DEPLOYMENT_OPERATIONS.md)及[交付清单](../08-delivery/DELIVERY_CHECKLIST.md)定义验收证据。全部实际测试仍待执行。

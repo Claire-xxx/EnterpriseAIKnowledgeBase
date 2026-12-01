@@ -33,3 +33,7 @@
 - 重审条件：若关键企业集成必须由既有 Java 平台承载，重新比较集成成本与服务边界。
 
 采纳范围为首期设计。实际验证环境、结果与风险处置留待实现阶段记录。关联 [技术可行性](../TECHNICAL_FEASIBILITY.md) 与 [风险登记册](../TECHNICAL_RISK_REGISTER.md)。
+
+## V1.1 复核补充
+
+技术方向保留为设计选择；原Accepted不代表PoC已经实测。决策者、审批日期及真实验证仍未提供，不补造。事务、数据及出站细节按[实施补充基线](../../05-design/IMPLEMENTATION_BASELINE.md)，验收按[测试计划](../../06-testing/TEST_PLAN.md)。目标环境不满足条件时重审本决策。

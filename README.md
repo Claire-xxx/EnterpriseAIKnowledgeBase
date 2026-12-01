@@ -2,7 +2,7 @@
 
 EAKB 是一个面向企业的 AI 知识库项目。用户可以上传企业文档，在企业、部门和知识库的授权范围内跨库提问，并查看回答引用的来源。问答可使用外部公开知识，回答会区分内部和外部来源。
 
-阶段 3～5 文档已完成，可进入阶段 6 工程实现。独立 PoC 按项目假设视为通过，实际验收在实现阶段记录。
+V1.1 文档补充稿已整理，待业务、安全、技术和运维负责人复核。允许工程初始化及合成数据原型；核心实现与真实数据接入按准入条件执行。PoC 未有实测报告，不能视为技术验证通过。
 
 设计入口：[可行性与选型](docs/04-architecture/TECHNICAL_FEASIBILITY.md) · [系统架构](docs/04-architecture/SYSTEM_ARCHITECTURE.md) · [详细设计](docs/05-design/DETAILED_DESIGN.md)
 
@@ -103,3 +103,13 @@ EnterpriseAIKnowledgeBase/
 12. **阶段 11：最终交付**
 
     项目文档、测试报告、部署手册、项目交付检查。
+
+## V1.1 补充文档入口
+
+- [实施补充基线与待确认决策](docs/05-design/IMPLEMENTATION_BASELINE.md)
+- [数据库设计](docs/05-design/DATABASE_DESIGN.md) · [API契约](docs/05-design/API_CONTRACT.md)
+- [测试计划与追踪矩阵](docs/06-testing/TEST_PLAN.md)
+- [部署运维手册](docs/07-deployment/DEPLOYMENT_OPERATIONS.md)
+- [交付检查清单](docs/08-delivery/DELIVERY_CHECKLIST.md) · [变更记录](docs/CHANGELOG.md)
+
+以上为设计规格，应用代码、迁移及部署配置仍待实现。
