@@ -4,10 +4,12 @@ from pathlib import Path
 import psycopg
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from routers.auth import router as auth_router
 
 load_dotenv(Path(__file__).resolve().parents[2]/".env")
 
 app = FastAPI(title="Enterprise AI Knowledge Base API")
+app.include_router(auth_router)
 
 
 @app.get("/health")
