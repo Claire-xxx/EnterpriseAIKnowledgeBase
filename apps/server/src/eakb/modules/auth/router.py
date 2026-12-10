@@ -1,11 +1,13 @@
+""" 注册业务路由及版本前缀 """
 import os
 
 import psycopg
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, SecretStr
 
-router = APIRouter(prefix="/api/v1/auth", tags=["认证"])
+from eakb.db.connection import get_connection
 
+router = APIRouter(prefix="/auth", tags=["认证"])
 
 class LoginRequest(BaseModel):
     email: str = Field(min_length=1, max_length=254)
@@ -21,14 +23,7 @@ def login(payload: LoginRequest) -> None:
         raise HTTPException(status_code=503, detail="Database password is not configured")
 
     try:
-        with psycopg.connect(
-            host="127.0.0.1",
-            port=5432,
-            dbname="eakb",
-            user="eakb",
-            password=database_password,
-            connect_timeout=5,
-        ) as conn:
+        with get_connection() as conn:
             user = conn.execute(
                 """
                 SELECT id, password_hash, status

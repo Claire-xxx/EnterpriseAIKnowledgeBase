@@ -1,5 +1,9 @@
 # V1.1 文档补充变更记录
 
+## 2026-12-11 服务端结构调整进度
+
+将 FastAPI 入口与认证路由整理到 `apps/server/src/eakb`，增加 API 总路由、环境配置和 psycopg 数据库连接封装。`/health`、`/ready` 与 `/api/v1/auth/login` 保持现有路由目标。登录目前只查询用户及状态，密码验证、会话创建、CSRF、限流和第二因素尚未实现；本次不宣称登录功能完成。
+
 ## 2026-12-10 项目目标目录与功能职责
 
 新增PROJECT_STRUCTURE.md，整理apps/web、apps/server、apps/worker及共享配置的目标目录、逐项功能、依赖边界、核心业务流程、现有文件迁移对应和分阶段验收；明确已存在骨架与规划的差异。README及START_HERE增加入口。本次未移动代码或执行迁移。
