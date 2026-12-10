@@ -106,6 +106,8 @@ EnterpriseAIKnowledgeBase/
 
 ## V1.1 补充文档入口
 
+- [项目目标目录与功能职责](docs/05-design/PROJECT_STRUCTURE.md)：前后端、Worker、共享配置、调用边界与分期实施。
+
 - [实施补充基线与待确认决策](docs/05-design/IMPLEMENTATION_BASELINE.md)
 - [数据库设计](docs/05-design/DATABASE_DESIGN.md) · [API契约](docs/05-design/API_CONTRACT.md)
 - [测试计划与追踪矩阵](docs/06-testing/TEST_PLAN.md)
