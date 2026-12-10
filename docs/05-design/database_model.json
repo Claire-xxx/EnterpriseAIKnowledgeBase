@@ -1,0 +1,1464 @@
+[
+  {
+    "name": "app_user",
+    "title": "用户账号",
+    "purpose": "保存全局账号身份；一个账号可以加入多个企业。",
+    "lifecycle": "账号禁用不物理删除；邮箱唯一。密码修改与会话撤销须处于受控事务流程。",
+    "columns": [
+      [
+        "email_norm",
+        "text",
+        false
+      ],
+      [
+        "display_name",
+        "varchar(100)",
+        false
+      ],
+      [
+        "password_hash",
+        "text",
+        false
+      ],
+      [
+        "status",
+        "text",
+        false
+      ],
+      [
+        "password_changed_at",
+        "timestamptz",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "session",
+    "title": "登录会话",
+    "purpose": "保存一次登录及其有效期；注销撤销会话，密码重设撤销该用户全部会话。",
+    "lifecycle": "闲置和绝对期限均须检查；撤销即失效。索引(user_id,expires_at)，过期记录按安全保留规则批量清理。",
+    "columns": [
+      [
+        "user_id",
+        "uuid",
+        false
+      ],
+      [
+        "token_hash",
+        "bytea",
+        false
+      ],
+      [
+        "csrf_hash",
+        "bytea",
+        false
+      ],
+      [
+        "expires_at",
+        "timestamptz",
+        false
+      ],
+      [
+        "idle_expires_at",
+        "timestamptz",
+        false
+      ],
+      [
+        "revoked_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "platform_role",
+    "title": "平台角色",
+    "purpose": "保存平台级职责，与企业ADMIN和知识库授权分离；不自动授予租户正文访问权限。",
+    "lifecycle": "同用户可有多角色；删除角色立即影响平台鉴权，敏感操作重新检查MFA状态。",
+    "columns": [
+      [
+        "user_id",
+        "uuid",
+        false
+      ],
+      [
+        "role",
+        "text",
+        false
+      ],
+      [
+        "mfa_secret_ref",
+        "text",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "tenant",
+    "title": "企业",
+    "purpose": "保存企业隔离边界；禁用后拒绝该企业的所有业务内容访问。",
+    "lifecycle": "auth_revision非负；授权相关变更事务内推进修订号。企业禁用不级联清空数据。",
+    "columns": [
+      [
+        "name",
+        "varchar(200)",
+        false
+      ],
+      [
+        "status",
+        "text",
+        false
+      ],
+      [
+        "auth_revision",
+        "bigint",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "membership",
+    "title": "企业成员",
+    "purpose": "连接账号与企业；同一账号在不同企业可以有不同角色和启用状态。",
+    "lifecycle": "最后有效ADMIN不可直接移除；锁tenant检查。禁用不删除历史消息、任务及审计。",
+    "columns": [
+      [
+        "user_id",
+        "uuid",
+        false
+      ],
+      [
+        "role",
+        "text",
+        false
+      ],
+      [
+        "status",
+        "text",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "invitation",
+    "title": "邀请及密码重设凭证",
+    "purpose": "支持邀请入企与密码重设；令牌只存摘要、限时且单次消费。",
+    "lifecycle": "JOIN创建成员与消费凭证同事务；RESET绑定用户且不修改邮箱。已有账号须先登录且邮箱匹配。过期默认24小时，重发撤销旧凭证。",
+    "columns": [
+      [
+        "email_norm",
+        "text",
+        false
+      ],
+      [
+        "role",
+        "text",
+        false
+      ],
+      [
+        "token_hash",
+        "bytea",
+        false
+      ],
+      [
+        "expires_at",
+        "timestamptz",
+        false
+      ],
+      [
+        "accepted_at",
+        "timestamptz",
+        true
+      ],
+      [
+        "purpose",
+        "text",
+        false
+      ],
+      [
+        "issuer_id",
+        "uuid",
+        true
+      ],
+      [
+        "user_id",
+        "uuid",
+        true
+      ],
+      [
+        "platform_issuer_user_id",
+        "uuid",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "department",
+    "title": "部门",
+    "purpose": "组织成员的授权分组；首期为平面部门，不隐含父子继承权限。",
+    "lifecycle": "删除部门时删除授权和成员关系、解除知识库管理部门关联，并在同事务推进修订号。",
+    "columns": [
+      [
+        "name",
+        "varchar(200)",
+        false
+      ],
+      [
+        "status",
+        "text",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "department_member",
+    "title": "部门成员关系",
+    "purpose": "表达成员与部门的多对多关系；部门关系本身不直接授予知识库权限。",
+    "lifecycle": "成员与部门均同租户；按membership_id和department_id建立反向查询索引，重复加入不得重复记录。",
+    "columns": [
+      [
+        "department_id",
+        "uuid",
+        false
+      ],
+      [
+        "membership_id",
+        "uuid",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "knowledge_base",
+    "title": "知识库",
+    "purpose": "组织文档并作为READ/WRITE/MANAGE授权单位；创建时须指定有效管理者。",
+    "lifecycle": "删除先置DELETING并撤销读取，再后台分页清理；最后有效管理者检查须锁tenant→kb。",
+    "columns": [
+      [
+        "name",
+        "varchar(200)",
+        false
+      ],
+      [
+        "description",
+        "text",
+        false
+      ],
+      [
+        "management_department_id",
+        "uuid",
+        true
+      ],
+      [
+        "state",
+        "text",
+        false
+      ],
+      [
+        "permission_version",
+        "bigint",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "member_grant",
+    "title": "成员知识库授权",
+    "purpose": "表达直接授予企业成员的知识库能力；与有效部门授权取并集。",
+    "lifecycle": "capability CHECK READ/WRITE/MANAGE；授权主体必须是同租户成员；授权修改推进修订号。",
+    "columns": [
+      [
+        "kb_id",
+        "uuid",
+        false
+      ],
+      [
+        "membership_id",
+        "uuid",
+        false
+      ],
+      [
+        "capability",
+        "text",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "department_grant",
+    "title": "部门知识库授权",
+    "purpose": "表达授予部门的知识库能力；查询时关联当前有效成员及部门关系。",
+    "lifecycle": "capability CHECK READ/WRITE/MANAGE；授权不能跨租户；部门停用/删除使授权不再有效。",
+    "columns": [
+      [
+        "kb_id",
+        "uuid",
+        false
+      ],
+      [
+        "department_id",
+        "uuid",
+        false
+      ],
+      [
+        "capability",
+        "text",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "upload_receipt",
+    "title": "文件上传凭证",
+    "purpose": "跟踪对象存储上传与版本绑定；解决对象成功而数据库提交失败产生的孤儿对象。",
+    "lifecycle": "owner_member_id同租户FK；bound_version_id同租户FK，可延迟约束。TEMP超过24小时且未绑定才回收，不能仅按对象年龄删除。",
+    "columns": [
+      [
+        "owner_member_id",
+        "uuid",
+        false
+      ],
+      [
+        "object_key",
+        "text",
+        false
+      ],
+      [
+        "sha256",
+        "bytea",
+        false
+      ],
+      [
+        "size_bytes",
+        "bigint",
+        false
+      ],
+      [
+        "media_type",
+        "text",
+        false
+      ],
+      [
+        "state",
+        "text",
+        false
+      ],
+      [
+        "bound_version_id",
+        "uuid",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "document",
+    "title": "文档",
+    "purpose": "保存文档长期身份和生效版本指针；不是原始文件二进制存储。",
+    "lifecycle": "effective_version_id必须属于本document：使用(tenant_id,id,effective_version_id)延迟外键。删除后保留最小墓碑、清空名称等内容元数据。",
+    "columns": [
+      [
+        "kb_id",
+        "uuid",
+        false
+      ],
+      [
+        "name",
+        "text",
+        true
+      ],
+      [
+        "sha256",
+        "bytea",
+        false
+      ],
+      [
+        "lifecycle",
+        "text",
+        false
+      ],
+      [
+        "effective_version_id",
+        "uuid",
+        true
+      ],
+      [
+        "deleted_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "document_version",
+    "title": "文档版本",
+    "purpose": "保存一次不可变内容版本及处理结果；处理完成且被切换为有效版本后才可检索。",
+    "lifecycle": "document_id、receipt_id同租户FK；model_profile_id引用全局provider_profile。发布前完整校验；已被历史依赖引用的版本保留墓碑。",
+    "columns": [
+      [
+        "document_id",
+        "uuid",
+        false
+      ],
+      [
+        "version_no",
+        "int",
+        false
+      ],
+      [
+        "receipt_id",
+        "uuid",
+        true
+      ],
+      [
+        "process_state",
+        "text",
+        false
+      ],
+      [
+        "model_profile_id",
+        "uuid",
+        true
+      ],
+      [
+        "extraction_status",
+        "text",
+        false
+      ],
+      [
+        "content_digest",
+        "bytea",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "chunk",
+    "title": "文本片段",
+    "purpose": "保存文档切片正文和可定位出处；只对当前有效版本开放检索。",
+    "lifecycle": "version_id同租户FK；locator必须保留真实页码/标题/sheet范围，不能虚构DOCX页码。版本内容清理时显式删除片段。",
+    "columns": [
+      [
+        "version_id",
+        "uuid",
+        false
+      ],
+      [
+        "ordinal",
+        "int",
+        false
+      ],
+      [
+        "text_content",
+        "text",
+        false
+      ],
+      [
+        "locator",
+        "jsonb",
+        false
+      ],
+      [
+        "token_count",
+        "int",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "embedding",
+    "title": "片段向量",
+    "purpose": "保存片段在指定模型下的向量；模型、维度及索引策略必须一致。",
+    "lifecycle": "chunk_id同租户FK，profile_id全局FK；删除chunk可级联删除embedding。vector(D)是设计占位，迁移前锁定实际D；不同D拆物理表可能增加物理表数量。",
+    "columns": [
+      [
+        "chunk_id",
+        "uuid",
+        false
+      ],
+      [
+        "profile_id",
+        "uuid",
+        false
+      ],
+      [
+        "vector",
+        "vector(D)",
+        false
+      ],
+      [
+        "digest",
+        "bytea",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "job",
+    "title": "后台任务",
+    "purpose": "作为后台处理事实源，记录入库和删除任务状态；Redis不是唯一任务事实源。",
+    "lifecycle": "迁移增加document_id/kb_id同租户FK；INGEST另有version_id，CHECK与kind对应目标。resource_id只展示，不能替代FK。终态提交校验fencing_token与有效租约。",
+    "columns": [
+      [
+        "resource_type",
+        "text",
+        false
+      ],
+      [
+        "resource_id",
+        "uuid",
+        false
+      ],
+      [
+        "version_id",
+        "uuid",
+        true
+      ],
+      [
+        "kind",
+        "text",
+        false
+      ],
+      [
+        "round",
+        "int",
+        false
+      ],
+      [
+        "state",
+        "text",
+        false
+      ],
+      [
+        "attempts",
+        "int",
+        false
+      ],
+      [
+        "available_at",
+        "timestamptz",
+        false
+      ],
+      [
+        "lease_until",
+        "timestamptz",
+        true
+      ],
+      [
+        "fencing_token",
+        "bigint",
+        false
+      ],
+      [
+        "attempt_id",
+        "uuid",
+        true
+      ],
+      [
+        "error_code",
+        "text",
+        true
+      ],
+      [
+        "business_key",
+        "text",
+        false
+      ],
+      [
+        "document_id",
+        "uuid",
+        true
+      ],
+      [
+        "kb_id",
+        "uuid",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "job_attempt",
+    "title": "任务执行尝试",
+    "purpose": "保留每次领取执行的令牌、心跳与产物清单；隔离重试和过期执行者。",
+    "lifecycle": "job_id同租户FK；attempt_id全局唯一或建立(tenant_id,attempt_id)唯一供暂存表引用。心跳和提交条件检查当前job令牌。",
+    "columns": [
+      [
+        "job_id",
+        "uuid",
+        false
+      ],
+      [
+        "attempt_id",
+        "uuid",
+        false
+      ],
+      [
+        "token",
+        "bigint",
+        false
+      ],
+      [
+        "state",
+        "text",
+        false
+      ],
+      [
+        "manifest",
+        "jsonb",
+        false
+      ],
+      [
+        "heartbeat_at",
+        "timestamptz",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "staging_chunk",
+    "title": "片段暂存",
+    "purpose": "保存attempt专属未发布产物；不得直接参与用户检索。",
+    "lifecycle": "(tenant_id,attempt_id)关联job_attempt；job_id也须对应同一次尝试，采用复合候选键校验。失效attempt产物24小时后回收。",
+    "columns": [
+      [
+        "job_id",
+        "uuid",
+        false
+      ],
+      [
+        "attempt_id",
+        "uuid",
+        false
+      ],
+      [
+        "ordinal",
+        "int",
+        false
+      ],
+      [
+        "text_content",
+        "text",
+        false
+      ],
+      [
+        "locator",
+        "jsonb",
+        false
+      ],
+      [
+        "vector_payload",
+        "bytea",
+        true
+      ],
+      [
+        "profile_id",
+        "uuid",
+        true
+      ],
+      [
+        "normalized_key",
+        "text",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "outbox",
+    "title": "待投递事件",
+    "purpose": "在业务事务中记录待投递任务事件；至少一次投递，消费者必须幂等。",
+    "lifecycle": "job_id同租户FK；发布后才写published_at，允许重复投递；领取使用短租约，不能跨网络调用持有业务长事务。",
+    "columns": [
+      [
+        "job_id",
+        "uuid",
+        false
+      ],
+      [
+        "event_type",
+        "text",
+        false
+      ],
+      [
+        "payload",
+        "jsonb",
+        false
+      ],
+      [
+        "published_at",
+        "timestamptz",
+        true
+      ],
+      [
+        "claim_until",
+        "timestamptz",
+        true
+      ],
+      [
+        "attempts",
+        "int",
+        false
+      ],
+      [
+        "event_key",
+        "text",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "cleanup_step",
+    "title": "清理步骤",
+    "purpose": "逐步骤记录删除进度，允许失败后续跑；不是恢复删除入口。",
+    "lifecycle": "job_id同租户FK；清理失败不恢复资源可见性；对象404按已清理处理；cursor用于分页恢复。",
+    "columns": [
+      [
+        "job_id",
+        "uuid",
+        false
+      ],
+      [
+        "step",
+        "text",
+        false
+      ],
+      [
+        "state",
+        "text",
+        false
+      ],
+      [
+        "cursor",
+        "text",
+        true
+      ],
+      [
+        "last_error",
+        "text",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "deletion_ledger",
+    "title": "资源删除台账",
+    "purpose": "保留资源删除事实和最小墓碑标识；不保存文件名或正文。",
+    "lifecycle": "资源类型/ID是墓碑目标，不外键依赖会被清理的内容行；追加写，由安全变更恢复流程引用删除事实。",
+    "columns": [
+      [
+        "resource_type",
+        "text",
+        false
+      ],
+      [
+        "resource_id",
+        "uuid",
+        false
+      ],
+      [
+        "committed_at",
+        "timestamptz",
+        false
+      ],
+      [
+        "reason_code",
+        "text",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "idempotency_record",
+    "title": "请求幂等记录",
+    "purpose": "把同一客户端请求映射到既有业务结果；同键异参拒绝，重放前重新鉴权。",
+    "lifecycle": "member_id同租户FK；request_digest使用规范化请求计算。默认保留24小时；result_resource_id为多类型结果标识，读取须重新查业务对象并鉴权。",
+    "columns": [
+      [
+        "member_id",
+        "uuid",
+        false
+      ],
+      [
+        "route",
+        "text",
+        false
+      ],
+      [
+        "key",
+        "text",
+        false
+      ],
+      [
+        "request_digest",
+        "bytea",
+        false
+      ],
+      [
+        "state",
+        "text",
+        false
+      ],
+      [
+        "result_code",
+        "int",
+        true
+      ],
+      [
+        "result_resource_id",
+        "uuid",
+        true
+      ],
+      [
+        "expires_at",
+        "timestamptz",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "conversation",
+    "title": "对话",
+    "purpose": "表示成员拥有的一次对话；租户间不共享，删除后停止普通读取。",
+    "lifecycle": "owner_member_id同租户FK；next_seq非负；写消息时原子分配序号。会话默认90天保留，删除/到期清理消息、依赖和引用。",
+    "columns": [
+      [
+        "owner_member_id",
+        "uuid",
+        false
+      ],
+      [
+        "next_seq",
+        "bigint",
+        false
+      ],
+      [
+        "deleted_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "message",
+    "title": "消息",
+    "purpose": "保存有序用户消息与助手消息，以及生成状态和配置版本。",
+    "lifecycle": "conversation_id同租户FK；role/state CHECK；pair_id标识问答配对，不是无约束父消息外键。角色相关字段和活跃助手部分唯一约束在DDL中实现。",
+    "columns": [
+      [
+        "conversation_id",
+        "uuid",
+        false
+      ],
+      [
+        "seq",
+        "bigint",
+        false
+      ],
+      [
+        "pair_id",
+        "uuid",
+        false
+      ],
+      [
+        "role",
+        "text",
+        false
+      ],
+      [
+        "state",
+        "text",
+        false
+      ],
+      [
+        "body",
+        "text",
+        true
+      ],
+      [
+        "client_request_id",
+        "uuid",
+        true
+      ],
+      [
+        "context_digest",
+        "bytea",
+        true
+      ],
+      [
+        "prompt_version",
+        "text",
+        true
+      ],
+      [
+        "policy_version",
+        "bigint",
+        true
+      ],
+      [
+        "heartbeat_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "message_dependency",
+    "title": "消息文档依赖",
+    "purpose": "记录实际入模文档版本依赖；引用之外的证据也须记录，权限失效时限制整条消息。",
+    "lifecycle": "message_id和version_id均同租户FK RESTRICT；文档正文清理不能级联删除依赖。消息到期清理可删除依赖。",
+    "columns": [
+      [
+        "message_id",
+        "uuid",
+        false
+      ],
+      [
+        "version_id",
+        "uuid",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "citation",
+    "title": "回答引用",
+    "purpose": "保存服务端分配引用ID和出处；内部版本与外部来源恰好选择一种。",
+    "lifecycle": "message_id同租户FK；内部version与external_source同租户FK；外部来源还须属于同一message，使用组合外键。消息删除时可级联清理。",
+    "columns": [
+      [
+        "message_id",
+        "uuid",
+        false
+      ],
+      [
+        "citation_key",
+        "text",
+        false
+      ],
+      [
+        "source_type",
+        "text",
+        false
+      ],
+      [
+        "version_id",
+        "uuid",
+        true
+      ],
+      [
+        "external_source_id",
+        "uuid",
+        true
+      ],
+      [
+        "locator",
+        "jsonb",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "external_source",
+    "title": "外部公开来源",
+    "purpose": "保存本条消息使用的外部公开证据；标题和摘要仍按不可信内容处理。",
+    "lifecycle": "message_id同租户FK；safe_url移除凭据和敏感参数，限制协议；摘要随消息到期清理，不当作可执行指令。",
+    "columns": [
+      [
+        "message_id",
+        "uuid",
+        false
+      ],
+      [
+        "safe_url",
+        "text",
+        false
+      ],
+      [
+        "title",
+        "text",
+        false
+      ],
+      [
+        "fetched_at",
+        "timestamptz",
+        false
+      ],
+      [
+        "excerpt",
+        "text",
+        true
+      ],
+      [
+        "digest",
+        "bytea",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "provider_profile",
+    "title": "模型及服务配置",
+    "purpose": "注册经批准的LLM、Embedding或搜索端点；凭据只存secret_ref，不存明文。",
+    "lifecycle": "kind CHECK LLM/EMBEDDING/SEARCH；dimension仅向量模型需要且>0。被引用配置不物理删除，更换模型/维度创建新配置。",
+    "columns": [
+      [
+        "kind",
+        "text",
+        false
+      ],
+      [
+        "name",
+        "text",
+        false
+      ],
+      [
+        "endpoint_id",
+        "text",
+        false
+      ],
+      [
+        "model",
+        "text",
+        true
+      ],
+      [
+        "dimension",
+        "int",
+        true
+      ],
+      [
+        "region",
+        "text",
+        false
+      ],
+      [
+        "retention",
+        "text",
+        false
+      ],
+      [
+        "secret_ref",
+        "text",
+        false
+      ],
+      [
+        "approved_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "tenant_policy",
+    "title": "企业当前策略",
+    "purpose": "每企业保存一份当前生效策略；未批准的供应商和出站默认拒绝。",
+    "lifecycle": "tenant_id唯一；provider FK引用全局配置并校验kind。revision非负；批准策略变更须与policy_history及tenant修订更新同事务。",
+    "columns": [
+      [
+        "revision",
+        "bigint",
+        false
+      ],
+      [
+        "llm_profile_id",
+        "uuid",
+        true
+      ],
+      [
+        "embedding_profile_id",
+        "uuid",
+        true
+      ],
+      [
+        "search_profile_id",
+        "uuid",
+        true
+      ],
+      [
+        "search_enabled",
+        "bool",
+        false
+      ],
+      [
+        "rules",
+        "jsonb",
+        false
+      ],
+      [
+        "approved_by",
+        "uuid",
+        true
+      ],
+      [
+        "approved_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "policy_history",
+    "title": "企业策略历史",
+    "purpose": "保存已生效策略的不可变历史快照；不能用当前策略代替历史追溯。",
+    "lifecycle": "actor_id引用全局app_user；snapshot只存规则及配置标识，不含密钥；已生效历史追加写。",
+    "columns": [
+      [
+        "revision",
+        "bigint",
+        false
+      ],
+      [
+        "snapshot",
+        "jsonb",
+        false
+      ],
+      [
+        "actor_id",
+        "uuid",
+        false
+      ],
+      [
+        "approved_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "quota_bucket",
+    "title": "配额计数",
+    "purpose": "按企业、范围和周期预留及结算配额，防止并发超额。",
+    "lifecycle": "limit_units/reserved_units/consumed_units均>=0；预留采用条件UPDATE，确保reserved+consumed不超过limit。周期和scope_key规范化。",
+    "columns": [
+      [
+        "scope_key",
+        "text",
+        false
+      ],
+      [
+        "period_start",
+        "timestamptz",
+        false
+      ],
+      [
+        "limit_units",
+        "bigint",
+        false
+      ],
+      [
+        "reserved_units",
+        "bigint",
+        false
+      ],
+      [
+        "consumed_units",
+        "bigint",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "usage_event",
+    "title": "模型用量明细",
+    "purpose": "保存模型调用用量和可选费用明细，用于统计和对账；不存正文。",
+    "lifecycle": "member/message/job均同租户FK；provider_id全局FK。token计数非负；cost非负且与currency/price_version联动；无价格则cost为NULL，估算量须标记。",
+    "columns": [
+      [
+        "operation_id",
+        "uuid",
+        false
+      ],
+      [
+        "member_id",
+        "uuid",
+        true
+      ],
+      [
+        "message_id",
+        "uuid",
+        true
+      ],
+      [
+        "job_id",
+        "uuid",
+        true
+      ],
+      [
+        "provider_id",
+        "uuid",
+        false
+      ],
+      [
+        "input_tokens",
+        "bigint",
+        false
+      ],
+      [
+        "output_tokens",
+        "bigint",
+        false
+      ],
+      [
+        "estimated",
+        "bool",
+        false
+      ],
+      [
+        "price_version",
+        "text",
+        true
+      ],
+      [
+        "cost",
+        "numeric(18,6)",
+        true
+      ],
+      [
+        "currency",
+        "text",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "audit_event",
+    "title": "企业业务审计",
+    "purpose": "保存企业关键操作的最小审计证据；不是业务正文日志。",
+    "lifecycle": "actor_id可空，引用全局app_user表示账号；target_id是多类型逻辑标识，不冒充实体FK。只允许追加写，默认保留180天。",
+    "columns": [
+      [
+        "actor_id",
+        "uuid",
+        true
+      ],
+      [
+        "action",
+        "text",
+        false
+      ],
+      [
+        "target_type",
+        "text",
+        false
+      ],
+      [
+        "target_id",
+        "uuid",
+        true
+      ],
+      [
+        "result",
+        "text",
+        false
+      ],
+      [
+        "request_id",
+        "uuid",
+        false
+      ],
+      [
+        "details",
+        "jsonb",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "platform_audit",
+    "title": "平台操作审计",
+    "purpose": "保存跨租户平台操作审计；不创建伪租户容纳平台日志。",
+    "lifecycle": "target_tenant_id可空以支持全局操作；actor_id可空代表系统进程。仅平台审计权限可读，默认保留180天，不向普通企业成员暴露跨租户记录。",
+    "columns": [
+      [
+        "actor_id",
+        "uuid",
+        true
+      ],
+      [
+        "target_tenant_id",
+        "uuid",
+        true
+      ],
+      [
+        "action",
+        "text",
+        false
+      ],
+      [
+        "target_type",
+        "text",
+        false
+      ],
+      [
+        "target_id",
+        "uuid",
+        true
+      ],
+      [
+        "result",
+        "text",
+        false
+      ],
+      [
+        "request_id",
+        "uuid",
+        false
+      ],
+      [
+        "details",
+        "jsonb",
+        false
+      ]
+    ]
+  },
+  {
+    "name": "policy_change_request",
+    "title": "策略变更申请",
+    "purpose": "审批扩大出站等策略变更；审批通过才原子更新当前策略和历史。",
+    "lifecycle": "snapshot不存秘密；批准时锁tenant并检查expected revision。首期状态不扩展撤回/过期；如后续支持须新增状态和迁移，不复用APPROVED。",
+    "columns": [
+      [
+        "tenant_id",
+        "uuid",
+        false
+      ],
+      [
+        "revision",
+        "bigint",
+        false
+      ],
+      [
+        "state",
+        "text",
+        false
+      ],
+      [
+        "snapshot",
+        "jsonb",
+        false
+      ],
+      [
+        "requested_by",
+        "uuid",
+        false
+      ],
+      [
+        "approved_by",
+        "uuid",
+        true
+      ],
+      [
+        "approval_reference",
+        "text",
+        true
+      ],
+      [
+        "decided_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "security_change_ledger",
+    "title": "安全变更恢复日志",
+    "purpose": "保存撤权、禁用、删除等安全变更，备份恢复后按修订号重放。",
+    "lifecycle": "snapshot不存正文及秘密；同事务记录变更并推进tenant修订。独立追加备份按event_id去重、按revision恢复；同revision事件作为一组处理，不能只用revision唯一。",
+    "columns": [
+      [
+        "event_id",
+        "uuid",
+        false
+      ],
+      [
+        "tenant_id",
+        "uuid",
+        false
+      ],
+      [
+        "revision",
+        "bigint",
+        false
+      ],
+      [
+        "kind",
+        "text",
+        false
+      ],
+      [
+        "target_id",
+        "uuid",
+        false
+      ],
+      [
+        "snapshot",
+        "jsonb",
+        false
+      ],
+      [
+        "committed_at",
+        "timestamptz",
+        false
+      ],
+      [
+        "exported_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "mfa_recovery_code",
+    "title": "多因素认证恢复码",
+    "purpose": "提供第二因素丢失时的一次性恢复凭证；验证成功后必须原子消费。",
+    "lifecycle": "通过UPDATE ... WHERE consumed_at IS NULL RETURNING原子消费；重新生成整组恢复码时撤销旧组，禁止再次使用旧码。实现前明确撤销字段或受控删除策略。",
+    "columns": [
+      [
+        "user_id",
+        "uuid",
+        false
+      ],
+      [
+        "code_hash",
+        "bytea",
+        false
+      ],
+      [
+        "consumed_at",
+        "timestamptz",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "auth_rate_limit",
+    "title": "认证限流",
+    "purpose": "限制暴力登录；对账号和来源使用摘要，Redis故障不能绕过限制。",
+    "lifecycle": "摘要采用带服务端秘密的HMAC，避免低熵邮箱可枚举；密钥轮换须兼顾有效窗口。计数及阻断原子更新，过期窗口按保留规则清理。",
+    "columns": [
+      [
+        "account_digest",
+        "bytea",
+        false
+      ],
+      [
+        "source_digest",
+        "bytea",
+        false
+      ],
+      [
+        "window_start",
+        "timestamptz",
+        false
+      ],
+      [
+        "failure_count",
+        "int",
+        false
+      ],
+      [
+        "blocked_until",
+        "timestamptz",
+        true
+      ]
+    ]
+  }
+]
